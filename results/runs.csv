@@ -1,0 +1,1 @@
+timestamp,run_id,method,success,fill_pct,gap_pct,sunken_pct,max_gap_mm,mean_gap_mm,gap_top_max_mm,gap_right_max_mm,gap_bottom_max_mm,gap_left_max_mm,gap_top_mean_mm,gap_right_mean_mm,gap_bottom_mean_mm,gap_left_mean_mm,flush_mean_mm,flush_std_mm,flush_min_mm,flush_max_mm,rgb,depth,overlay,notes

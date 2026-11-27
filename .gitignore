@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+outputs/
+results/frames/
+fill_quality/calib_frames/
+*.pem
+*.key
+.env
+logs/*.out
+MUJOCO_LOG.TXT
+sim/_last_scene.xml
+results/offline_eval/
+results/sim_frames/
+results/summary.md

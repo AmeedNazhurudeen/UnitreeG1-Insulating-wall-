@@ -1,0 +1,6 @@
+# MuJoCo sim env (sim/insulation_sim.py, sim/reach_check.py). Tested with Python 3.10.
+mujoco==3.17.0
+numpy>=1.26
+pyyaml
+pillow
+matplotlib

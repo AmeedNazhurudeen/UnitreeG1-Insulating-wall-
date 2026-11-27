@@ -1,0 +1,108 @@
+# Single source of truth for task parameters. Scripts read this via scripts/cfg.py.
+# Hardware is announced Friday: update robot.* and the ee mappings below once known.
+
+paths:
+  xr_teleoperate: ~/Documents/xr_teleoperate
+  unitree_lerobot: ~/Documents/unitree_lerobot
+  unitree_ros: ~/Documents/unitree_ros_g1   # sparse clone of unitreerobotics/unitree_ros (G1 + Inspire URDF for sim/)
+  data_root: ~/datasets/g1_insulation   # episodes land in <data_root>/<task.name>/episode_XXXX
+  train_output: ~/Documents/g1-insulation/outputs/train
+
+conda:
+  teleop_env: tv
+  train_env: unitree_lerobot
+  measure_env: realsense-capture   # needs numpy, opencv (with GUI), pyyaml; pyrealsense2 for live capture
+
+robot:
+  arm: G1_29              # G1_29 | G1_23
+  # Event robot (27 Nov): Inspire RH56DFQ-2L/-2R hands (MYBOTSHOP rental i24). Unitree's unitree_ros models it as
+  # "inspire_hand_DFQ" next to "FTP"; xr_teleoperate's two Inspire drivers are inspire_dfx (serial service on PC2,
+  # rt/inspire/cmd) and inspire_ftp (Ethernet + tactile). DFQ is the non-FTP one -> inspire_dfx. CONFIRM on site.
+  ee: inspire_dfx         # teleop name: dex1 | dex1_internal | dex3 | inspire_ftp | inspire_dfx | brainco
+  frequency: 30
+  motion: true            # keep Unitree balance controller running (Regular mode, R1+X)
+  input_mode: hand        # hand | controller
+  display_mode: immersive # immersive | ego | pass-through
+  img_server_ip: 192.168.123.164
+  network_interface: enp12s0   # laptop wired port to the G1 (detected 27 Nov, 1 Gbit link)
+
+# The same hand has different names in each tool.
+ee_map:
+  # teleop --ee  : convert --robot_type
+  robot_type:
+    dex1: Unitree_G1_Dex1
+    dex1_internal: Unitree_G1_Dex1
+    dex3: Unitree_G1_Dex3
+    inspire_ftp: Unitree_G1_Inspire
+    inspire_dfx: Unitree_G1_Inspire
+    brainco: Unitree_G1_Brainco
+  # teleop --ee  : eval/replay --ee
+  eval_ee:
+    dex1: dex1
+    dex1_internal: dex1
+    dex3: dex3
+    inspire_ftp: inspire1
+    inspire_dfx: inspire1
+    brainco: brainco
+
+task:
+  name: insulate_bay
+  goal: "place batt in bay and press flush"
+  desc: "Pick a pre-cut insulation batt from the taped mark, place it into one bay of a horizontal timber-frame wall, press it flush with both palms, retract."
+  steps: "step1: grasp batt; step2: place in bay; step3: press flush; step4: retract;"
+
+dataset:
+  hf_repo_id: slolla1/G1_Dex3_InsulateBay   # TODO: confirm account/org (team org?) before first push
+  push_to_hub: true
+
+train:
+  policy: act
+  steps: 100000
+  batch_size: 8
+  save_freq: 10000
+  log_freq: 200
+  wandb: false
+
+eval:
+  checkpoint: last          # subfolder of <train_output>/<job>/checkpoints/
+  episode: 0                # dataset episode used for offline eval / replay baseline
+  visualization: false
+
+fill_quality:
+  calib_file: fill_quality/calib.yaml
+  runs_csv: results/runs.csv
+  overlay_dir: results/overlays
+  rectified_px_per_mm: 1.0      # resolution of the top-down warped bay image
+  # Depth segmentation, relative to stud-top plane (positive = below stud tops, into the bay)
+  insulation_max_depth_mm: 40   # deeper than this below the stud plane => not insulation (gap / under-filled)
+  gap_min_depth_mm: 60          # deeper than this => definite gap (sees floor/board under the bay)
+  use_color: true               # combine HSV mask with depth (depth is primary)
+  hsv_ranges:                   # OpenCV HSV (H 0-179)
+    mineral_wool: [[15, 60, 80], [45, 255, 255]]   # yellow / yellow-green
+    wood_fibre:   [[5, 40, 40],  [25, 200, 220]]   # brown
+    brown_glass_wool: [[5, 30, 60], [28, 200, 230]]  # event material (brown glass wool). GUESS: tune on site
+  material: brown_glass_wool    # mineral_wool | wood_fibre | brown_glass_wool
+  edge_band_mm: 60              # how far inward gaps are measured from each edge (gap metric caps at this)
+  success:
+    min_fill_pct: 95.0
+    max_gap_mm: 10.0
+    max_abs_flush_mm: 15.0
+
+# Event mock-up, measured 27 Nov (~/Downloads/Ctrl.pdf; confirmed by the team). Metres.
+# Two identical closed timber elements (5 cm timber frame on a ~1.1 cm board) stacked on a black plinth.
+# The TOP element gets insulated. Its long side faces the robot.
+scene:
+  element_top: 0.810        # floor -> timber rim of the top element (measured 81 cm)
+  lower_element_top: 0.682  # floor -> rim of the lower element = underside of the top element (measured 68.2 cm)
+  element_height: 0.128     # board + timber (measured 12.8 cm)
+  bay_depth: 0.117          # board top -> timber rim (measured 11.7 cm)
+  frame_width: 0.05         # timber thickness, all four sides (measured 5 cm)
+  bay_width: 1.21           # inner clear length, robot's left-right (measured 121 cm; outer 131)
+  bay_length: 0.518         # inner clear width, away from the robot (measured 51.8 cm; outer 61.8)
+  toe_to_table_edge: 0.0    # robot toe tip -> element outer edge (0 = toes touching; negative = toes under the overhang)
+  plinth_setback: 0.10      # visual only: black plinth inset from the element edges (not measured)
+  # Insulation batt (brown glass wool): cut to the inner dimensions, snug fit (team, 27 Nov)
+  batt_thickness: 0.117     # = bay_depth, flush with the rim when seated
+  batt_oversize: 0.0        # extra length/width beyond the clear bay (sim keeps 0 so it starts clear of the frame)
+  batt_mass: 1.5            # kg: glass wool ~20 kg/m3 x 1.21 x 0.518 x 0.117 m
+  batt_young: 2500          # Pa, FEM stiffness. 1000 goes unstable; at 2500-5000 a ~12 N palm press sinks only 2-4 mm (coarse grid is stiffer than real wool)
