@@ -1,0 +1,28 @@
+# Sim parameters (metres). sim/insulation_sim.py and sim/reach_check.py read this file.
+
+paths:
+  xr_teleoperate: ~/Documents/xr_teleoperate   # unitreerobotics/xr_teleoperate (G1 + Dex3 MJCF, used for the arm IK)
+  unitree_ros: ~/Documents/unitree_ros_g1      # sparse clone of unitreerobotics/unitree_ros (G1 + Inspire DFQ URDF)
+
+robot:
+  # Hands on the event robot: Inspire RH56DFQ-2L/-2R. inspire_* -> Inspire model, dex3 -> Unitree Dex3.
+  ee: inspire_dfx
+
+# Event mock-up, measured on site 27 Nov 2026. Metres.
+# Two identical closed timber elements (5 cm timber frame on a ~1.1 cm board) stacked on a black plinth.
+# The TOP element gets insulated. Its long side faces the robot.
+scene:
+  element_top: 0.810        # floor -> timber rim of the top element (measured 81 cm)
+  lower_element_top: 0.682  # floor -> rim of the lower element = underside of the top element (measured 68.2 cm)
+  element_height: 0.128     # board + timber (measured 12.8 cm)
+  bay_depth: 0.117          # board top -> timber rim (measured 11.7 cm)
+  frame_width: 0.05         # timber thickness, all four sides (measured 5 cm)
+  bay_width: 1.21           # inner clear length, robot's left-right (measured 121 cm; outer 131)
+  bay_length: 0.518         # inner clear width, away from the robot (measured 51.8 cm; outer 61.8)
+  toe_to_table_edge: 0.0    # robot toe tip -> element outer edge (0 = toes touching; negative = toes under the overhang)
+  plinth_setback: 0.10      # visual only: black plinth inset from the element edges (not measured)
+  # Insulation batt (brown glass wool): cut to the inner dimensions, snug fit (team, 27 Nov)
+  batt_thickness: 0.117     # = bay_depth, flush with the rim when seated
+  batt_oversize: 0.0        # extra length/width beyond the clear bay (sim keeps 0 so it starts clear of the frame)
+  batt_mass: 1.5            # kg: glass wool ~20 kg/m3 x 1.21 x 0.518 x 0.117 m
+  batt_young: 2500          # Pa, FEM stiffness. 1000 goes unstable; at 2500-5000 a ~12 N palm press sinks only 2-4 mm (coarse grid is stiffer than real wool)
