@@ -39,8 +39,8 @@ LEG = ["hip_pitch", "hip_roll", "hip_yaw", "knee", "ankle_pitch", "ankle_roll"]
 WAIST = ["waist_yaw", "waist_roll", "waist_pitch"]
 HAND = ["thumb_0", "thumb_1", "thumb_2", "middle_0", "middle_1", "index_0", "index_1"]
 # PD gains roughly as xr_teleoperate uses on the real G1 (robot_arm.py / robot_hand_unitree.py)
-KP = {"leg": 300.0, "waist": 300.0, "shoulder": 80.0, "elbow": 80.0, "wrist": 40.0, "hand": 5.0}
-KD = {"leg": 5.0, "waist": 5.0, "shoulder": 3.0, "elbow": 3.0, "wrist": 1.5, "hand": 0.2}
+KP = {"leg": 300.0, "waist": 300.0, "shoulder": 80.0, "elbow": 80.0, "wrist": 40.0, "hand": 5.0, "base": 4000.0, "yaw": 300.0}
+KD = {"leg": 5.0, "waist": 5.0, "shoulder": 3.0, "elbow": 3.0, "wrist": 1.5, "hand": 0.2, "base": 700.0, "yaw": 60.0}
 TOP_CAM_RES = (640, 480)
 INSPIRE_URDF = (Path(rc._PATHS["unitree_ros"]).expanduser() /
                 "robots/g1_description/g1_29dof_rev_1_0_with_inspire_hand_DFQ.urdf")
@@ -94,7 +94,7 @@ def robot_xml_dex3(pelvis_z):
     return src.replace('<body name="pelvis" pos="0 0 0.793">', f'<body name="pelvis" pos="0 0 {pelvis_z:.4f}">')
 
 
-def robot_xml_inspire(pelvis_z):
+def robot_xml_inspire(pelvis_z, with_base=False):
     """Unitree's G1 29-DoF + Inspire DFQ URDF (unitree_ros). MuJoCo fixes the URDF root (pelvis) to the
     world and turns the finger <mimic> joints into equality constraints; we lift it to standing height
     and add torque motors (the URDF has none): 29 body joints + 6 driven joints per hand."""
@@ -108,6 +108,12 @@ def robot_xml_inspire(pelvis_z):
         b.pos = [b.pos[0], b.pos[1], b.pos[2] + pelvis_z]
     for g in spec.worldbody.geoms:
         g.pos = [g.pos[0], g.pos[1], g.pos[2] + pelvis_z]
+    if with_base:   # the sim's "walking": the whole robot slides forward/back (x), sideways (y) and turns (yaw about z)
+        for name, jtype, axis in (("base_x", mujoco.mjtJoint.mjJNT_SLIDE, [1.0, 0.0, 0.0]),
+                                  ("base_y", mujoco.mjtJoint.mjJNT_SLIDE, [0.0, 1.0, 0.0]),
+                                  ("base_yaw", mujoco.mjtJoint.mjJNT_HINGE, [0.0, 0.0, 1.0])):
+            j = spec.worldbody.bodies[0].add_joint()
+            j.name, j.type, j.axis = name, jtype, axis
     m = spec.compile()
     followers = {m.joint(m.eq_obj1id[i]).name for i in range(m.neq)}
     for j in range(m.njnt):
@@ -118,9 +124,9 @@ def robot_xml_inspire(pelvis_z):
     return spec.to_xml()
 
 
-def build_xml(sc, pelvis_z, rigid_batt=False, hand="dex3"):
+def build_xml(sc, pelvis_z, rigid_batt=False, hand="dex3", with_base=False):
     """Robot XML (fixed base) + collidable table/wall/bay + batt + cameras, as one MJCF string."""
-    src = robot_xml_inspire(pelvis_z) if hand == "inspire" else robot_xml_dex3(pelvis_z)
+    src = robot_xml_inspire(pelvis_z, with_base) if hand == "inspire" else robot_xml_dex3(pelvis_z)
     # Real motors have rotor inertia; the models have armature=0 and damping=0, which makes joint PD
     # on the light wrist/finger links unstable. Add realistic values (G1 arm motors ~0.01-0.03 kg m^2).
     def joint_dyn(mm):
@@ -153,41 +159,60 @@ def build_xml(sc, pelvis_z, rigid_batt=False, hand="dex3"):
     geoms = ['<geom name="floor" type="plane" size="4 4 0.05" rgba="0.75 0.45 0.35 1" contype="0" conaffinity="0"/>']
     geoms += [box(name, c, h, rgba) for name, c, h, rgba in rc.element_boxes(sc)]
 
-    # Batt: brown glass wool cut to the inner size of the bay (snug fit), sitting on the board.
-    # Soft body: ~1.5 kg, compressive modulus ~5 kPa (stiffer/lighter values make the FEM blow up at this timestep).
-    bt = sc["batt_thickness"]
-    proud = bt - sc["bay_depth"]                                 # > 0: starts above the rim
+    sy = g["shift_y"]
+    # Batt: brown glass wool, cut to the clear inner size of the bay (BW along the bay's long axis, BL across it, bt thick).
+    # lying: seated in the bay on the board. upright (pick-and-place start): outside the bay, standing on its short end on
+    # the floor next to the table, its big face towards the robot (as in the event photos).
+    # Soft body: compressive modulus ~2.5 kPa (stiffer/lighter values make the FEM blow up at this timestep).
+    upright = sc.get("batt_start") == "upright"
+    bt, over = sc["batt_thickness"], sc.get("batt_oversize", 0.0)
     b_mass, b_young = sc["batt_mass"], sc["batt_young"]
-    over = sc.get("batt_oversize", 0.0)
     wool = "0.55 0.42 0.30 1"
-    bc = [x0 + BL / 2, 0, floor + bt / 2]
+    px, py = sc.get("pickup_x", 0.0), sc.get("pickup_y", 0.0)
+    ox, oy, oz = sc.get("batt_dx", 0.0), sc.get("batt_dy", 0.0), sc.get("batt_dz", 0.0)   # loosely placed: offset, dropped from dz
+    if upright:   # the floor must hold the batt (and nothing else: the pinned robot does not touch it)
+        geoms[0] = ('<geom name="floor" type="plane" size="4 4 0.05" rgba="0.75 0.45 0.35 1" contype="0" conaffinity="1" '
+                    'friction="1 0.02 0.001"/>')
     if rigid_batt:
-        batt = box("batt", bc, [(BL + over) / 2 - 0.005, (BW + over) / 2 - 0.005, bt / 2], wool, f'mass="{b_mass}"')
-        batt = '<body name="batt" pos="0 0 0"><freejoint/>' + batt + "</body>"
+        hl, hw_ = (BL + over) / 2 - 0.005, (BW + over) / 2 - 0.005
+        if upright and sc.get("pickup_orientation", "facing") == "sagittal":
+            half = [hl, bt / 2, hw_]                                # x: 51.8 cm (away from the robot), y: thickness, z: 121 cm
+            c = [px, py, hw_ + 0.002]
+        elif upright:
+            half = [bt / 2, hl, hw_]                                # x: thickness, y: 51.8 cm, z: 121 cm
+            c = [px, py, hw_ + 0.002]
+        else:
+            half = [hl, hw_, bt / 2]                                # x: 51.8 cm, y: 121 cm, z: thickness
+            c = [x0 + BL / 2 + ox, sy + oy, floor + bt / 2 + oz]
+        batt = box("batt", [0, 0, 0], half, wool, f'mass="{b_mass}"').replace('friction="0.8 0.02 0.001"', 'friction="1.0 0.02 0.001"')
+        batt = f'<body name="batt" pos="{c[0]:.4f} {c[1]:.4f} {c[2]:.4f}"><freejoint/>' + batt + "</body>"
     else:
         # The flex collides through spheres (radius r) at its grid points: r must be about half the grid
         # spacing or a hand slips between them. They must also start clear of board and frame (4 mm/side).
         r, gap, pitch = 0.025, 0.004, 0.055           # sphere radius, clearance to frame, grid pitch (> 2r)
-        z_lo = floor + r + 0.001                      # board top + radius
-        z_hi = floor + bt - r                         # top surface = board + thickness
-        span = (BL + over - 2 * r - 2 * gap, BW + over - 2 * r - 2 * gap, z_hi - z_lo)
-        # MuJoCo needs grid spacing > sphere diameter; the 11.7 cm batt gets 2 vertical layers
-        nz = max(2, min(3, int(span[2] / (2 * r + 0.002)) + 1))
-        n = (max(2, int(span[0] / pitch) + 1), max(2, int(span[1] / pitch) + 1), nz)
+        if upright:
+            span = (bt - 2 * r, BL + over - 2 * r - 2 * gap, BW + over - 2 * r - 2 * gap)
+            c = [px, py, r + 0.001 + span[2] / 2]
+        else:
+            z_lo, z_hi = floor + r + 0.001, floor + bt - r                 # board top + radius .. top surface
+            span = (BL + over - 2 * r - 2 * gap, BW + over - 2 * r - 2 * gap, z_hi - z_lo)
+            c = [x0 + BL / 2 + ox, sy + oy, (z_lo + z_hi) / 2 + oz]
+        # MuJoCo needs grid spacing > sphere diameter: thin axes get 2-3 layers
+        n = [max(2, min(3 if k == (0 if upright else 2) else 99, int(span[k] / (2 * r + 0.002)) + 1)) if k == (0 if upright else 2)
+             else max(2, int(span[k] / pitch) + 1) for k in range(3)]
         sp = [span[k] / (n[k] - 1) for k in range(3)]
-        c = [x0 + BL / 2, 0, (z_lo + z_hi) / 2]
         batt = f'''
     <flexcomp name="batt" type="grid" dim="3" count="{n[0]} {n[1]} {n[2]}"
               spacing="{sp[0]:.4f} {sp[1]:.4f} {sp[2]:.4f}" pos="{c[0]:.4f} {c[1]:.4f} {c[2]:.4f}"
               radius="{r}" rgba="{wool}" mass="{b_mass}">
-      <contact condim="3" solref="0.01 1" solimp=".95 .99 .0001" selfcollide="none" friction="0.8"
+      <contact condim="3" solref="0.01 1" solimp=".95 .99 .0001" selfcollide="none" friction="1.0"
                contype="1" conaffinity="3"/>
       <edge damping="1"/>
       <elasticity young="{b_young}" poisson="0.2" damping="0.02"/>
     </flexcomp>'''
 
     cam_h = g["surface_z"] + 1.0
-    cams = (f'<camera name="top" pos="{x0 + BL / 2:.3f} 0 {cam_h:.3f}" xyaxes="0 -1 0 1 0 0" fovy="58"/>'
+    cams = (f'<camera name="top" pos="{x0 + BL / 2:.3f} {sy:.3f} {cam_h:.3f}" xyaxes="0 -1 0 1 0 0" fovy="58"/>'
             f'<camera name="overview" pos="-0.9 -1.3 1.7" xyaxes="0.82 -0.57 0 0.3 0.43 0.85" fovy="50"/>')
     scene = "\n    ".join(geoms) + batt + "\n    " + cams + '\n    <light pos="0.6 0 2.5" dir="0 0 -1" directional="true"/>'
     # put scene into the LAST worldbody (the model's scene section)
@@ -203,7 +228,8 @@ class Controller:
         for a in range(m.nu):
             j = m.actuator_trnid[a, 0]
             name = m.joint(j).name
-            grp = ("leg" if any(k in name for k in LEG) else "waist" if "waist" in name else
+            grp = ("yaw" if name == "base_yaw" else "base" if name.startswith("base_") else
+                   "leg" if any(k in name for k in LEG) else "waist" if "waist" in name else
                    "hand" if is_hand_joint(name) else "wrist" if "wrist" in name else
                    "elbow" if "elbow" in name else "shoulder")
             self.idx[name] = (m.jnt_qposadr[j], m.jnt_dofadr[j], a, KP[grp], KD[grp])
@@ -211,7 +237,7 @@ class Controller:
         # standing pose + arm home from the kinematic model used for IK
         km = kin_robot.m
         for n in self.target:     # body/arm joints from the IK model; hand joints start open (0)
-            self.target[n] = 0.0 if is_hand_joint(n) else float(home_qpos_kin[km.joint(n).qposadr[0]])
+            self.target[n] = 0.0 if (is_hand_joint(n) or n.startswith("base_")) else float(home_qpos_kin[km.joint(n).qposadr[0]])
         for n, (qa, *_rest) in self.idx.items():
             d.qpos[qa] = self.target[n]
         mujoco.mj_forward(m, d)

@@ -1,0 +1,57 @@
+# Camera server config for the event G1 (PC2), teleimager v2.0.8. Copy to ~/.config/teleimager/teleimager_server.yaml on PC2.
+# Head camera: RealSense D435i, monocular 640x480 (serial from `rs-enumerate-devices -s`). No wrist cameras: both entries stay
+# but disabled, because xr_teleoperate reads left_wrist_camera / right_wrist_camera from the config it receives.
+# WebRTC is OFF on purpose: with WebRTC the Quest would fetch the video straight from the robot (192.168.123.164), but the
+# Quest is on the laptop's hotspot and cannot reach the robot's LAN. With ZMQ only, the laptop relays the frames to the Quest.
+webrtc:
+  bitrate: {min: 2000000, default: 5000000, max: 12000000}
+  gop_length: null
+camera:
+  head_camera:
+    enable_zmq: true
+    zmq_port: 55555
+    enable_webrtc: false
+    webrtc_port: 60001
+    webrtc_codec: h264
+    type: realsense
+    image_shape: [480, 640]
+    binocular: false
+    fps: 30
+    serial_number: "405622074638"
+    physical_path: null
+    bcd_device: null
+    vid_pid: null
+    video_id: null
+    gst_pipeline: null
+  left_wrist_camera:
+    enable_zmq: false
+    zmq_port: 55556
+    enable_webrtc: false
+    webrtc_port: 60002
+    webrtc_codec: h264
+    type: uvc
+    image_shape: [480, 640]
+    binocular: false
+    fps: 30
+    serial_number: null
+    physical_path: null
+    bcd_device: null
+    vid_pid: null
+    video_id: null
+    gst_pipeline: null
+  right_wrist_camera:
+    enable_zmq: false
+    zmq_port: 55557
+    enable_webrtc: false
+    webrtc_port: 60003
+    webrtc_codec: h264
+    type: uvc
+    image_shape: [480, 640]
+    binocular: false
+    fps: 30
+    serial_number: null
+    physical_path: null
+    bcd_device: null
+    vid_pid: null
+    video_id: null
+    gst_pipeline: null

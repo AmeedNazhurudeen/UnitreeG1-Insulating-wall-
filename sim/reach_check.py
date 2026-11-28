@@ -59,7 +59,7 @@ def build_scene(sc):
         box(name, c, h, rgba)
     g = geometry(sc)
     L, hw = sc["bay_length"], sc["bay_width"] / 2
-    box("batt", [g["bay_x0"] + L / 2, 0, g["surface_z"] - 0.02], [L / 2, hw, 0.02], [0.55, 0.42, 0.3, 0.55])
+    box("batt", [g["bay_x0"] + L / 2, g["shift_y"], g["surface_z"] - 0.02], [L / 2, hw, 0.02], [0.55, 0.42, 0.3, 0.55])
     return spec
 
 
@@ -69,7 +69,8 @@ def geometry(sc):
     toe_x = 0.17                                     # G1 toe tip ahead of pelvis in the standing pose
     table_edge_x = toe_x + sc["toe_to_table_edge"]   # outer near edge of the elements
     fw = sc["frame_width"]
-    return {"table_edge_x": table_edge_x,
+    return {"shift_y": sc.get("table_shift_y", 0.0),             # table centre line, sideways from the robot (+y = robot's left)
+            "table_edge_x": table_edge_x,
             "bay_x0": table_edge_x + fw,                         # inner near edge of the bay
             "surface_z": sc["element_top"],                      # timber rim = flush insulation surface
             "floor_z": sc["element_top"] - sc["bay_depth"],      # top of the element's board
@@ -85,20 +86,21 @@ def element_boxes(sc):
     fw, top, ex = sc["frame_width"], sc["element_top"], g["table_edge_x"]
     lx, ly = g["outer"]
     cx = ex + lx / 2
+    sy = g["shift_y"]
     out = []
     lower_bot = sc["lower_element_top"] - sc["element_height"]
     s = sc["plinth_setback"]
-    out.append(("plinth", [cx, 0, lower_bot / 2], [lx / 2 - s, ly / 2 - s, lower_bot / 2], PLINTH))
+    out.append(("plinth", [cx, sy, lower_bot / 2], [lx / 2 - s, ly / 2 - s, lower_bot / 2], PLINTH))
     board_t = sc["element_height"] - sc["bay_depth"]
     for tag, rim in (("lower", sc["lower_element_top"]), ("top", top)):
         bot = rim - sc["element_height"]
         zf = (bot + board_t + rim) / 2                       # frame members sit on the board
         hz = (rim - bot - board_t) / 2
-        out += [(f"{tag}_board", [cx, 0, bot + board_t / 2], [lx / 2, ly / 2, board_t / 2], BOARD),
-                (f"{tag}_near", [ex + fw / 2, 0, zf], [fw / 2, ly / 2, hz], WOOD),
-                (f"{tag}_far", [ex + lx - fw / 2, 0, zf], [fw / 2, ly / 2, hz], WOOD),
-                (f"{tag}_left", [cx, ly / 2 - fw / 2, zf], [lx / 2 - fw, fw / 2, hz], WOOD),
-                (f"{tag}_right", [cx, -ly / 2 + fw / 2, zf], [lx / 2 - fw, fw / 2, hz], WOOD)]
+        out += [(f"{tag}_board", [cx, sy, bot + board_t / 2], [lx / 2, ly / 2, board_t / 2], BOARD),
+                (f"{tag}_near", [ex + fw / 2, sy, zf], [fw / 2, ly / 2, hz], WOOD),
+                (f"{tag}_far", [ex + lx - fw / 2, sy, zf], [fw / 2, ly / 2, hz], WOOD),
+                (f"{tag}_left", [cx, sy + ly / 2 - fw / 2, zf], [lx / 2 - fw, fw / 2, hz], WOOD),
+                (f"{tag}_right", [cx, sy - ly / 2 + fw / 2, zf], [lx / 2 - fw, fw / 2, hz], WOOD)]
     return out
 
 

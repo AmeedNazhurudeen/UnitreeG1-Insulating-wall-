@@ -1,14 +1,100 @@
-# Sim parameters (metres). sim/insulation_sim.py and sim/reach_check.py read this file.
+# Single source of truth for every parameter in this repo: the scripts in scripts/ (via scripts/cfg.py) and the
+# Python programs in sim/ read this file. Metres, seconds and radians unless a comment says otherwise.
 
 paths:
-  xr_teleoperate: ~/Documents/xr_teleoperate   # unitreerobotics/xr_teleoperate (G1 + Dex3 MJCF, used for the arm IK)
-  unitree_ros: ~/Documents/unitree_ros_g1      # sparse clone of unitreerobotics/unitree_ros (G1 + Inspire DFQ URDF)
+  xr_teleoperate: ~/Documents/xr_teleoperate
+  unitree_lerobot: ~/Documents/unitree_lerobot
+  unitree_ros: ~/Documents/unitree_ros_g1   # sparse clone of unitreerobotics/unitree_ros (G1 + Inspire URDF for sim/)
+  data_root: ~/datasets/g1_insulation   # REAL-robot episodes land in <data_root>/<task.name>/episode_XXXX
+  data_root_sim: ~/datasets/g1_insulation_sim  # SIM episodes: a separate root, so the converter never mixes sim and real data
+  data_root_sim_press: ~/datasets/g1_insulation_sim_press  # SIM scripted press-only demos (scripts/scripted_record_sim.sh)
+  data_root_twin: ~/datasets/g1_insulation_twin   # REAL-robot demos steered with the game controller through the digital twin
+                                                  # (sim/digital_twin.py --record): one folder per phase, e.g. slide_in/, seat_press/
+  train_output: ~/Documents/g1-insulation/outputs/train   # checkpoints of scripts/train_act.sh
+
+conda:
+  teleop_env: tv
+  train_env: unitree_lerobot
+  measure_env: realsense-capture   # needs numpy, opencv (with GUI), pyyaml; pyrealsense2 for live capture
 
 robot:
-  # Hands on the event robot: Inspire RH56DFQ-2L/-2R. inspire_* -> Inspire model, dex3 -> Unitree Dex3.
-  ee: inspire_dfx
+  arm: G1_29              # G1_29 | G1_23
+  # Event robot (27 Nov): Inspire RH56DFQ-2L/-2R hands (MYBOTSHOP rental i24). Unitree's unitree_ros models it as
+  # "inspire_hand_DFQ" next to "FTP"; xr_teleoperate's two Inspire drivers are inspire_dfx (serial service on PC2,
+  # rt/inspire/cmd) and inspire_ftp (Ethernet + tactile). DFQ is the non-FTP one -> inspire_dfx. CONFIRM on site.
+  ee: inspire_dfx         # teleop name: dex1 | dex1_internal | dex3 | inspire_ftp | inspire_dfx | brainco
+  frequency: 30
+  motion: true            # keep Unitree balance controller running (Regular mode, R1+X)
+  input_mode: hand        # hand | controller
+  display_mode: immersive # immersive | ego | pass-through
+  img_server_ip: 192.168.123.164
+  network_interface: enp12s0   # laptop wired port to the G1 (detected 27 Nov, 1 Gbit link)
 
-# Event mock-up, measured on site 27 Nov 2026. Metres.
+# The same hand has different names in each tool.
+ee_map:
+  # teleop --ee  : convert --robot_type
+  robot_type:
+    dex1: Unitree_G1_Dex1
+    dex1_internal: Unitree_G1_Dex1
+    dex3: Unitree_G1_Dex3
+    inspire_ftp: Unitree_G1_Inspire_HeadCam
+    inspire_dfx: Unitree_G1_Inspire_HeadCam   # local patch: monocular head camera, no wrist cams (patches/)
+    brainco: Unitree_G1_Brainco
+  # teleop --ee  : eval/replay --ee
+  eval_ee:
+    dex1: dex1
+    dex1_internal: dex1
+    dex3: dex3
+    inspire_ftp: inspire1
+    inspire_dfx: inspire1
+    brainco: brainco
+
+task:
+  name: insulate_bay
+  goal: "place batt in bay and press flush"
+  desc: "Pick a pre-cut insulation batt from the taped mark, place it into one bay of a horizontal timber-frame wall, press it flush with both palms, retract."
+  steps: "step1: grasp batt; step2: place in bay; step3: press flush; step4: retract;"
+
+dataset:
+  hf_repo_id: slolla1/G1_Dex3_InsulateBay   # Hugging Face dataset for REAL data: change to your own account/org before pushing
+  hf_repo_id_sim: slolla1/G1_Inspire_InsulateBay_sim   # sim data: local only unless you pass --push
+  hf_repo_id_sim_press: slolla1/G1_Inspire_InsulateBay_sim_press
+  push_to_hub: true
+
+train:
+  policy: act
+  steps: 100000
+  batch_size: 8
+  save_freq: 10000
+  log_freq: 200
+  wandb: false
+
+eval:
+  checkpoint: last          # subfolder of <train_output>/<job>/checkpoints/
+  episode: 0                # dataset episode used for offline eval / replay baseline
+  visualization: false
+
+fill_quality:
+  calib_file: fill_quality/calib.yaml
+  runs_csv: results/runs.csv
+  overlay_dir: results/overlays
+  rectified_px_per_mm: 1.0      # resolution of the top-down warped bay image
+  # Depth segmentation, relative to stud-top plane (positive = below stud tops, into the bay)
+  insulation_max_depth_mm: 40   # deeper than this below the stud plane => not insulation (gap / under-filled)
+  gap_min_depth_mm: 60          # deeper than this => definite gap (sees floor/board under the bay)
+  use_color: true               # combine HSV mask with depth (depth is primary)
+  hsv_ranges:                   # OpenCV HSV (H 0-179)
+    mineral_wool: [[15, 60, 80], [45, 255, 255]]   # yellow / yellow-green
+    wood_fibre:   [[5, 40, 40],  [25, 200, 220]]   # brown
+    brown_glass_wool: [[5, 30, 60], [28, 200, 230]]  # event material (brown glass wool). GUESS: tune on site
+  material: brown_glass_wool    # mineral_wool | wood_fibre | brown_glass_wool
+  edge_band_mm: 60              # how far inward gaps are measured from each edge (gap metric caps at this)
+  success:
+    min_fill_pct: 95.0
+    max_gap_mm: 10.0
+    max_abs_flush_mm: 15.0
+
+# Event mock-up, measured 27 Nov (organisers' drawing, checked by the team on site). Metres.
 # Two identical closed timber elements (5 cm timber frame on a ~1.1 cm board) stacked on a black plinth.
 # The TOP element gets insulated. Its long side faces the robot.
 scene:
@@ -26,3 +112,59 @@ scene:
   batt_oversize: 0.0        # extra length/width beyond the clear bay (sim keeps 0 so it starts clear of the frame)
   batt_mass: 1.5            # kg: glass wool ~20 kg/m3 x 1.21 x 0.518 x 0.117 m
   batt_young: 2500          # Pa, FEM stiffness. 1000 goes unstable; at 2500-5000 a ~12 N palm press sinks only 2-4 mm (coarse grid is stiffer than real wool)
+
+# ---------------------------------------------------------------- simulation (sim/*.py)
+# Pick-and-place start (sim/teleop_sim.py --task pickplace): the scene above, unchanged, with the full-size batt
+# (121 x 51.8 x 11.7 cm) standing OUTSIDE the bay on its short end on the floor, big face towards the robot, centred in
+# front of the robot so both palms reach its ends and the head camera sees it. The robot starts stand_back metres from the
+# table (so there is room for the batt) and steps up to the table with the f key. Where exactly: a guess from the photos.
+pickplace:
+  stand_back: 0.30          # m, robot toes -> table edge at the start (scene.toe_to_table_edge is 0 for the press task)
+  pickup_x: 0.32            # m ahead of the pelvis, centre of the standing batt (between the toes at 0.17 and the table edge at 0.47)
+  pickup_y: 0.0             # m to the robot's left (0 = straight ahead)
+
+# Quest 3 teleoperation in the SIM (sim/teleop_sim.py, sim/scripted_demo.py). Same keys and episode format as xr_teleoperate.
+# (Real-robot XR teleop uses robot.* and task.* above, through scripts/teleop_record.sh.)
+teleop:
+  frequency: 30
+  display_mode: immersive   # immersive | ego | pass-through
+  task_name: insulate_bay
+  task_goal: "place batt in the bay and press it flush"
+  task_desc: "Pick the batt standing in front of the robot with both palms, place it in the bay, press it flush with both palms, retract."
+  task_steps: "step1: grasp batt; step2: place in bay; step3: press flush; step4: retract;"
+  data_root: ~/datasets/g1_insulation_sim   # episodes land in <data_root>/<task_name>/episode_XXXX
+
+# Quest 3 controller scheme (sim/teleop_sim.py --input-mode controller; code in sim/controller_control.py). Edit freely.
+#
+# Per controller (left controller = left arm, right = right arm), same layout on both:
+#   stick               moves the hand / elbow; what it does depends on the LAYER (see `layers:` below). Small push = slow.
+#   stick CLICK         toggle this arm's layer:  base <-> reach
+#   GRIP held (R1/L1)   the "orient" layer; A / X rolls the palm down, B / Y rolls it back
+#   TRIGGER (R2/L2)     close the hand (analog)
+#   A (right)           faster, X (left): slower   (speed_steps below; only without the grip)
+#   both GRIPS, nothing else touched for hold_ready_s: both hands glide back to the ready pose
+# Walking:  hold B + LEFT stick (up/down forward/back, left/right sideways);  hold Y + RIGHT stick (left/right = turn).
+#           With the grip held, B / Y roll instead, so they never walk the robot by accident.
+controls:
+  deadzone: 0.12            # stick dead zone (0..1)
+  expo: 0.5                 # 0 = linear stick, 1 = very soft around the centre (finer control for small pushes)
+  speeds:                   # at speed x1 and full stick
+    hand: 0.20              # m/s
+    elbow: 0.15             # m/s
+    rotate: 1.5             # rad/s (roll; pitch and yaw use 0.6 of it)
+    walk: 0.25              # m/s
+    turn: 0.6               # rad/s
+  speed_steps: [0.25, 0.5, 1.0, 1.5, 2.0]   # multipliers; A = next, X = previous
+  speed_default_index: 2    # start at x1.0
+  hold_ready_s: 1.0         # both grips held this long = back to the ready pose
+  invert: {up_down: false, left_right: false}   # flip the sticks if you prefer
+  layers:                   # what each stick axis does in each layer. Actions: hand_up, hand_forward, hand_right, elbow_out,
+    base:   {y: hand_up,       x: elbow_out}          #   palm_pitch_up, palm_yaw_right, none      (y = stick up/down, x = left/right)
+    reach:  {y: hand_forward,  x: hand_right}
+    orient: {y: palm_pitch_up, x: palm_yaw_right}     # while the grip is held
+  limits:
+    roll: [-0.5, 2.0]       # rad: 0 = palms facing each other, ~1.57 = palm down
+    pitch: [-0.9, 1.2]      # rad: positive = fingers down
+    yaw: [-0.8, 0.8]        # rad: positive = fingers to the left
+  ready_hand: [0.28, 0.20, 0.95]   # forward, sideways, height of each hand in the ready pose
+  hud: true                 # overlay in the headset (layer, speed, hand pose, REC); never in the recorded images

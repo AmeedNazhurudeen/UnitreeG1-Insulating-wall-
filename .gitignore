@@ -1,5 +1,27 @@
+# Python
 __pycache__/
 *.pyc
+
+# MuJoCo run artefacts
 MUJOCO_LOG.TXT
 sim/_last_scene.xml
-results/
+
+# Generated outputs (training checkpoints, captured frames, evaluation plots)
+outputs/
+logs/*.out
+results/*
+!results/runs.csv
+!results/overlays/
+results/overlays/*
+!results/overlays/.gitkeep
+fill_quality/calib_frames/
+fill_quality/calib.yaml
+fill_quality/calib.png
+
+# Secrets and certificates (never commit)
+*.pem
+*.key
+.env
+
+# Local photos of the event setup (contain people)
+workspace/

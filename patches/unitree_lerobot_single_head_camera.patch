@@ -1,0 +1,46 @@
+diff --git a/unitree_lerobot/eval_robot/make_robot.py b/unitree_lerobot/eval_robot/make_robot.py
+index c1dea46..479b562 100644
+--- a/unitree_lerobot/eval_robot/make_robot.py
++++ b/unitree_lerobot/eval_robot/make_robot.py
+@@ -186,8 +186,11 @@ def process_images_and_observations(img_client, camera_config, arm_ctrl):
+         if camera_config['head_camera']['enable_zmq']:
+             head_img = img_client.get_head_frame()
+             if head_img is not None:
+-                observation["observation.images.cam_left_high"] = to_tensor_rgb(head_img.bgr[:, :camera_config['head_camera']['image_shape'][1]//2])
+-                observation["observation.images.cam_right_high"] = to_tensor_rgb(head_img.bgr[:, camera_config['head_camera']['image_shape'][1]//2:])
++                if camera_config['head_camera'].get('binocular', True):
++                    observation["observation.images.cam_left_high"] = to_tensor_rgb(head_img.bgr[:, :camera_config['head_camera']['image_shape'][1]//2])
++                    observation["observation.images.cam_right_high"] = to_tensor_rgb(head_img.bgr[:, camera_config['head_camera']['image_shape'][1]//2:])
++                else:   # local patch: monocular head camera -> the whole frame is cam_left_high (see Unitree_G1_Inspire_HeadCam)
++                    observation["observation.images.cam_left_high"] = to_tensor_rgb(head_img.bgr)
+             else:
+                 logger_mp.warning("Head image is None!")
+ 
+diff --git a/unitree_lerobot/utils/constants.py b/unitree_lerobot/utils/constants.py
+index 548f5dc..20d7d53 100644
+--- a/unitree_lerobot/utils/constants.py
++++ b/unitree_lerobot/utils/constants.py
+@@ -487,6 +487,15 @@ UNIARML1_CONFIG = RobotConfig(
+     json_action_data_name=["arm.qpos", "gripper.qpos"],
+ )
+ 
++# Local patch: G1 + Inspire with ONE monocular head camera (D435i) and no wrist cameras (the event robot).
++# Upstream's Unitree_G1_Inspire expects a binocular head camera (split into left/right) plus two wrist cameras.
++G1_INSPIRE_HEADCAM_CONFIG = dataclasses.replace(
++    G1_INSPIRE_CONFIG,
++    cameras=["cam_left_high"],
++    camera_to_image_key={"color_0": "cam_left_high"},
++)
++
++
+ ROBOT_CONFIGS = {
+     "Unitree_Z1_Single": Z1_SINGLE_CONFIG,
+     "Unitree_Z1_Dual": Z1_CONFIG,
+@@ -495,6 +504,7 @@ ROBOT_CONFIGS = {
+     "Unitree_G1_Dex3": G1_DEX3_CONFIG,
+     "Unitree_G1_Brainco": G1_BRAINCO_CONFIG,
+     "Unitree_G1_Inspire": G1_INSPIRE_CONFIG,
++    "Unitree_G1_Inspire_HeadCam": G1_INSPIRE_HEADCAM_CONFIG,
+     "Unitree_G1_MoveibleLift_Dex1_UseWaist": MOVEIBLE_LIFT_G1_DEX1_USEWAIST_CONFIG,
+     "Unitree_G1_MoveibleLift_Dex1_NoUseWaist": MOVEIBLE_LIFT_G1_DEX1_NOUSEWAIST_CONFIG,
+     "Unitree_G1_Lift_Dex1_UseWaist": LIFT_G1_DEX1_USEWAIST_CONFIG,
