@@ -26,6 +26,8 @@ All values are in [`configs/task.yaml`](../configs/task.yaml) under `scene:` (me
 | Robot | Faces the long (131 cm) side, toes at the element edge (`toe_to_table_edge`) |
 | Batt | Brown glass wool, cut to the inner size **121 × 51.8 × 11.7 cm** (snug fit), about 1.5 kg |
 
+Photos of the real setup the scene was measured from: [`photos/`](photos) (e.g. [1](photos/event_setup_1.jpg), [4](photos/event_setup_4.jpg)).
+
 **What is modelled**
 - **Robot:** G1 29-DoF with Inspire DFQ hands (Unitree's model from `unitree_ros`), or Dex3 hands with `--hand dex3` (xr_teleoperate's model).
 - **Body:** the pelvis is fixed in the standing pose, legs and waist are held, as Unitree's balance controller does during arm teleoperation.

@@ -13,6 +13,11 @@ In the factory a timber-frame wall lies **flat on a table**. Studs divide it int
 
 **Event setup:** two closed timber elements stacked on a plinth; the top one (bay 121 × 51.8 cm, 11.7 cm deep, rim 81 cm above the floor) is insulated with a brown glass-wool batt cut to the bay size. Robot: Unitree G1 (29 DoF) with Inspire RH56DFQ hands and one RealSense D435i head camera.
 
+<p align="center">
+<img src="docs/photos/event_setup_1.jpg" width="32%"> <img src="docs/photos/event_setup_3.jpg" width="32%"> <img src="docs/photos/event_setup_6.jpg" width="32%"><br>
+<em>The event setup: G1 on its hoist next to the stacked timber elements, with the glass-wool batt leaning on them. All photos: <a href="docs/photos">docs/photos/</a></em>
+</p>
+
 ## What we found, and the task we chose
 
 1. **Reach is the main limit** ([sim findings](docs/SIMULATION.md#findings)). Standing at the long side with arms only, the G1's palms reach just **~18 cm into the 51.8 cm bay**. A full batt can't be placed and pressed from one spot.
@@ -82,6 +87,7 @@ All four sources write **the same episode format** (xr_teleoperate's), so conver
 | [`docs/ROBOT.md`](docs/ROBOT.md) | The real G1: network, PC2 services, hands, camera, known problems |
 | [`docs/TRAINING.md`](docs/TRAINING.md) | Training on a desktop GPU or a Slurm cluster, checkpoints back to the laptop |
 | [`docs/one_pager.md`](docs/one_pager.md) | One-page summary for the jury |
+| [`docs/photos/`](docs/photos) | Photos of the event setup (robot, timber elements, batt) |
 
 ## Quick start
 

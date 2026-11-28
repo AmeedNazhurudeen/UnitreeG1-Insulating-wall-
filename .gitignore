@@ -23,5 +23,5 @@ fill_quality/calib.png
 *.key
 .env
 
-# Local photos of the event setup (contain people)
+# Full-size originals of the event photos (downscaled copies are in docs/photos/)
 workspace/
