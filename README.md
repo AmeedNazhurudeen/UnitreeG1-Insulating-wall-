@@ -1,5 +1,12 @@
 # G1 Insulation Toolkit
 
+> **Team project, CTRL Construction Robotics Hackathon, RWTH Aachen, November 2026.**
+> Full write-up: **[docs/PROJECT.md](docs/PROJECT.md)** ·
+> Trained model: [act_g1_insulation_push](https://huggingface.co/shivarudra28/act_g1_insulation_push) ·
+> Datasets: [push](https://huggingface.co/datasets/tanayranjan/g1_insulation_push),
+> [pull](https://huggingface.co/datasets/tanayranjan/g1_insulation_pull) ·
+> Original repository: [LShivaRudra/g1-insulate-wall](https://github.com/LShivaRudra/g1-insulate-wall)
+
 Teleoperate a Unitree **G1** (Inspire hands) with **Meta Quest 3 controllers**, record demonstrations,
 convert them to a **LeRobot dataset**, and prepare **ACT** training and inference on this laptop.
 
