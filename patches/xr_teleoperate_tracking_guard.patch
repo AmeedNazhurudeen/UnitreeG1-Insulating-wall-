@@ -1,0 +1,51 @@
+diff --git a/teleop/teleop_hand_and_arm.py b/teleop/teleop_hand_and_arm.py
+index 9496054..3ae34d3 100644
+--- a/teleop/teleop_hand_and_arm.py
++++ b/teleop/teleop_hand_and_arm.py
+@@ -1,5 +1,6 @@
+ import time
+ import argparse
++import numpy as np
+ from multiprocessing import Value, Array, Lock
+ import threading
+ import logging_mp
+@@ -291,6 +292,7 @@ if __name__ == '__main__':
+         right_wrist_img = None
+ 
+         # main loop. robot start to follow VR user's motion
++        last_good_arm, last_bad_warn = None, 0.0   # local patch (g1-insulation): tracking guard, see below
+         while not STOP:
+             start_time = time.time()
+             # get image
+@@ -322,7 +324,15 @@ if __name__ == '__main__':
+ 
+             # get xr's tele data
+             tele_data = tv_wrapper.get_tele_data()
+-            if args.ee in ("dex3", "inspire_ftp", "inspire_dfx", "brainco")  and args.input_mode == "hand":
++            # Local patch (g1-insulation): when the headset loses tracking (taken off, asleep, hands out of view), televuer can
++            # deliver wrist poses with a valid rotation but a nonsense position (seen on the Quest 3: 1e13 m), which the IK then
++            # chases. Such poses are never sent to the robot: the arms and hands hold their last good command instead.
++            poses_ok = all(np.all(np.isfinite(w)) and np.abs(w[:3, 3]).max() < 1.5
++                           for w in (tele_data.left_wrist_pose, tele_data.right_wrist_pose))
++            if not poses_ok and time.time() - last_bad_warn > 1.0:
++                last_bad_warn = time.time()
++                logger_mp.warning("XR tracking lost or invalid: holding the arms and hands (keep the headset on, hands in view)")
++            if args.ee in ("dex3", "inspire_ftp", "inspire_dfx", "brainco")  and args.input_mode == "hand" and poses_ok:
+                 with left_hand_pos_array.get_lock():
+                     left_hand_pos_array[:] = tele_data.left_hand_pos.flatten()
+                 with right_hand_pos_array.get_lock():
+@@ -371,7 +381,13 @@ if __name__ == '__main__':
+ 
+             # solve ik using motor data and wrist pose, then use ik results to control arms.
+             time_ik_start = time.time()
+-            sol_q, sol_tauff  = arm_ik.solve_ik(tele_data.left_wrist_pose, tele_data.right_wrist_pose, current_lr_arm_q, current_lr_arm_dq)
++            if poses_ok:
++                sol_q, sol_tauff  = arm_ik.solve_ik(tele_data.left_wrist_pose, tele_data.right_wrist_pose, current_lr_arm_q, current_lr_arm_dq)
++                last_good_arm = (sol_q, sol_tauff)
++            elif last_good_arm is not None:
++                sol_q, sol_tauff = last_good_arm
++            else:
++                sol_q, sol_tauff = current_lr_arm_q, np.zeros_like(current_lr_arm_q)
+             time_ik_end = time.time()
+             logger_mp.debug(f"ik:\t{round(time_ik_end - time_ik_start, 6)}")
+             arm_ctrl.ctrl_dual_arm(sol_q, sol_tauff)

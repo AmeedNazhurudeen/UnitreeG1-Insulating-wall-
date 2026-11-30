@@ -43,6 +43,27 @@ g1-insulation-toolkit/
 └── tests/                   robot-mode rules, episode selection, checksums, settings
 ```
 
+### Simulation, digital twin and measurement
+
+These parts come from the earlier version of the project and keep their own settings file and scripts. Their guide is
+[docs/EARLIER_PIPELINE.md](docs/EARLIER_PIPELINE.md).
+
+| Path | What it holds |
+|---|---|
+| `sim/` | MuJoCo scene, reach study, Quest teleop in sim, game-controller digital twin |
+| `fill_quality/` | RGB-D scoring of fill %, edge gaps and flushness |
+| `configs/task.yaml` | settings for these parts (the toolkit uses `config/settings.env`) |
+| `scripts/` | also holds their scripts; the toolkit's own are the five listed above |
+| `patches/` | patches to Unitree code (see the warning below) |
+| `robot/`, `results/`, `logs/` | camera server settings, scored runs, log folder |
+
+> **Warning: tracking guard.** `patches/xr_teleoperate_tracking_guard.patch` holds the arms still when the headset
+> reports impossible wrist positions. That check is **not** in `teleop_overlay/`, and `tools/overlay.py apply` replaces
+> the file the patch changes. Review this before running the toolkit's teleop on a robot.
+
+For the same job, prefer the toolkit's scripts: `convert_dataset.sh` over `convert_and_push.sh`, and `offline_eval.sh`
+over `eval_offline.sh`.
+
 ## Quick start
 
 Tools run with the teleop Python (`conda activate tv`) unless noted. Paths below are relative to this folder.
@@ -78,7 +99,7 @@ Full procedures: [docs/OPERATING.md](docs/OPERATING.md). Read [docs/SAFETY.md](d
 |---|---|
 | Teleop with Quest controllers, recording | working (13 episodes recorded) |
 | Dataset conversion to LeRobot format | working, verified against raw data |
-| ACT training | not run yet (a 40-step smoke test passed) |
+| ACT training | [trained model published](https://huggingface.co/shivarudra28/act_g1_insulation_push) (20,000 steps); not yet validated on the robot |
 | Offline inference | working |
 | **Real-robot inference** | **not built.** Unitree's `eval_g1.py` is out of sync with its own helpers and fails as shipped; a runner on our teleop stack is still to be written |
 | Quest walking | built, **unused**: the robot's forward-motion incident is unexplained |

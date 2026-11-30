@@ -4,9 +4,9 @@ Team project from the **CTRL Construction Robotics Hackathon** (RWTH Aachen, Nov
 challenge (Bien-Zenker, Hanse Haus): a **Unitree G1 humanoid** insulating a prefab timber-frame wall, learning the
 motion from human demonstrations.
 
-![Concept animation frames of the push, pull and press task](media/concept_slide_press.jpg)
+![Concept animation frames of the push, pull and press task](concept_slide_press.jpg)
 
-*Concept animation, not physics. [Watch the video](media/concept_slide_press.mp4).*
+*Concept animation, not physics. [Watch the video](concept_slide_press.mp4).*
 
 ## Problem
 
@@ -31,7 +31,7 @@ In simulation of the measured mock-up, the palms reach only about 18 cm into the
 The task was therefore split into two motions: `slide_in` (push the batt over the bay from the far side) and
 `seat_press` (walk round, pull it in and press it flush).
 
-![Reach map of the G1 palms over the wall bay](media/reach_map.png)
+![Reach map of the G1 palms over the wall bay](reach_map.png)
 
 ## Pipeline
 
@@ -90,8 +90,7 @@ repository or the model card.
 | Fill-quality scorer (RGB-D) | tested on synthetic frames: a 40 mm gap read as 41 mm |
 | Quest walking | built, not used |
 
-The status rows come from the team's documentation of 28 and 29 November 2026. The README's "ACT training: not run
-yet" line was written before the model was published.
+The status rows come from the team's documentation of 28 and 29 November 2026 and the published model.
 
 ## Safety
 
@@ -100,14 +99,19 @@ of the second event was the wrong robot mode; this was not proven. See [SAFETY.m
 
 ## Git history
 
-| Branch | Contents | Commit | Date | Author |
-| --- | --- | --- | --- | --- |
-| `main` | Final toolkit: Quest teleoperation, data pipeline, inference preparation | `ae0a4e3` | 29 Nov | Tanay Ranjan |
-| `g1-insulate-wall` | `xr_teleoperate` with Quest controller and walking changes | `98b89df` | 29 Nov | Tanay Ranjan |
-| `backup/main-before-toolkit` | Simulation, digital twin, fill-quality scorer, event documentation | `d37cf26` (5 commits) | 27 to 28 Nov | LShivaRudra |
+The original repository had three branches with separate histories. This copy combines them into `main`.
 
-`main` in this copy has one added commit with this page and its media. The original repository is
-[LShivaRudra/g1-insulate-wall](https://github.com/LShivaRudra/g1-insulate-wall).
+| Original branch | Contents | Last commit | Date | Author | In `main` now |
+| --- | --- | --- | --- | --- | --- |
+| `main` | Final toolkit: Quest teleoperation, data pipeline, inference preparation | `ae0a4e3` | 29 Nov | Tanay Ranjan | all files |
+| `backup/main-before-toolkit` | Simulation, digital twin, fill-quality scorer, event documentation | `d37cf26` (5 commits) | 27 to 28 Nov | LShivaRudra | all files; its README is now [EARLIER_PIPELINE.md](EARLIER_PIPELINE.md) |
+| `g1-insulate-wall` | Full copy of `xr_teleoperate` with Quest controller and walking changes | `98b89df` | 29 Nov | Tanay Ranjan | history only; see below |
+
+The team's changes on `g1-insulate-wall` are already in `teleop_overlay/` and `extras/locomotion/`, either identical or
+in a later version. The rest of that branch was Unitree's code, so its files were not copied. The old branch tips are
+kept as the tags `archive/g1-insulate-wall` and `archive/main-before-toolkit`.
+
+The original repository is [LShivaRudra/g1-insulate-wall](https://github.com/LShivaRudra/g1-insulate-wall).
 
 ## Credits
 
