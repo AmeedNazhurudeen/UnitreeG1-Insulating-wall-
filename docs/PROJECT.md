@@ -43,7 +43,7 @@ flowchart LR
     D --> E[LeRobot dataset]
     E --> F[ACT training]
     F --> G[Trained policy]
-    G -. not demonstrated .-> H[Autonomous run on the robot]
+    G -. in demo video, not measured .-> H[Rollout on the robot]
 ```
 
 ## Data
@@ -83,7 +83,7 @@ repository or the model card.
 | Dataset conversion, checked against raw data | working |
 | ACT training on the push task | done (model on Hugging Face) |
 | Offline policy check tool | working |
-| Real-robot autonomous inference | not built when the toolkit was written |
+| Rollout of the learned policy on the robot | shown in the team's [demo video](showcase/demo.mp4); success not measured |
 | Pull task model | not trained from the published data; one episode is too few |
 | MuJoCo simulation and reach study | tested |
 | Digital twin with game controller | mirror tested on the robot; motion tested against a fake robot |
@@ -115,7 +115,8 @@ The original repository is [LShivaRudra/g1-insulate-wall](https://github.com/LSh
 
 ## Credits
 
-This is team work. Code authorship is preserved in the commit history.
+This is team work: Varun Teja Kondra, Tanay Ranjan, Shiva Rudra Lolla and Ameed Nazhurudeen Sheikh Ali. Code
+authorship is preserved in the commit history.
 
 - Code: LShivaRudra and Tanay Ranjan (commit authors)
 - Datasets: [tanayranjan](https://huggingface.co/tanayranjan)

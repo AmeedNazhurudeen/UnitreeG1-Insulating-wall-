@@ -1,112 +1,153 @@
-# G1 Insulation Toolkit
+<p align="center">
+  <img src="docs/showcase/hero.webp" width="100%" alt="Teaching a humanoid to install insulation: VR operator, robot head camera and policy rollout">
+</p>
 
-> **Team project, CTRL Construction Robotics Hackathon, RWTH Aachen, November 2026.**
-> Full write-up: **[docs/PROJECT.md](docs/PROJECT.md)** ·
-> Trained model: [act_g1_insulation_push](https://huggingface.co/shivarudra28/act_g1_insulation_push) ·
-> Datasets: [push](https://huggingface.co/datasets/tanayranjan/g1_insulation_push),
-> [pull](https://huggingface.co/datasets/tanayranjan/g1_insulation_pull) ·
-> Original repository: [LShivaRudra/g1-insulate-wall](https://github.com/LShivaRudra/g1-insulate-wall)
+<p align="center">
+  <img src="https://img.shields.io/badge/robot-Unitree%20G1-0b5cad?style=for-the-badge" alt="Unitree G1">
+  <img src="https://img.shields.io/badge/teleop-Meta%20Quest%203-1c1e21?style=for-the-badge" alt="Meta Quest 3">
+  <img src="https://img.shields.io/badge/policy-ACT-7a3db8?style=for-the-badge" alt="ACT">
+  <img src="https://img.shields.io/badge/data-LeRobot-f0b042?style=for-the-badge" alt="LeRobot">
+  <img src="https://img.shields.io/badge/sim-MuJoCo-2f8f5b?style=for-the-badge" alt="MuJoCo">
+</p>
 
-Teleoperate a Unitree **G1** (Inspire hands) with **Meta Quest 3 controllers**, record demonstrations,
-convert them to a **LeRobot dataset**, and prepare **ACT** training and inference on this laptop.
+<p align="center">
+  <b>CTRL Construction Robotics Hackathon · RWTH Aachen · November 2026</b><br>
+  Challenge by Bien-Zenker and Hanse Haus
+</p>
 
-Everything we wrote lives here. Unitree's own code (`xr_teleoperate`, `unitree_lerobot`, the SDK) is
-**not** copied: we keep only our changes to it (`teleop_overlay/`) and small tools around it.
+<p align="center">
+  <a href="docs/showcase/demo.mp4"><b>▶ Full demo video</b></a> ·
+  <a href="docs/showcase/G1_Wall_Insulation.pdf"><b>Slides</b></a> ·
+  <a href="https://huggingface.co/shivarudra28/act_g1_insulation_push"><b>Trained model</b></a> ·
+  <a href="https://huggingface.co/datasets/tanayranjan/g1_insulation_push"><b>Dataset</b></a> ·
+  <a href="docs/PROJECT.md"><b>Full write-up</b></a>
+</p>
 
-## Layout
+Insulating a timber wall means bending over a table and pressing itchy, floppy wool into every bay by hand.
+We set out to teach a **humanoid robot** to do it by **showing it how**.
 
-```
-g1-insulation-toolkit/
-├── config/settings.env      every path, IP and constant, read by both Python and shell
-├── g1kit/                   small shared Python library
-│   ├── settings.py            loads config/settings.env
-│   ├── robot_mode.py          read the robot's mode; Running(802) -> Regular(501) safely
-│   ├── teleop_control.py      start / record / stop a running teleop (replaces r, s, q keys)
-│   └── episodes.py            choose labeled-good episodes and stage copies of them
-├── tools/                   command-line tools, one job each (Python)
-│   ├── teleop_ctl.py          status | start | record | stop
-│   ├── check_mode.py          is the robot in Regular mode? (--fix switches 802 -> 501)
-│   ├── select_episodes.py     stage copies of good episodes for conversion
-│   ├── checksums.py           prove the recordings were not modified
-│   ├── verify_dataset.py      compare a converted dataset with its raw episode
-│   ├── benchmark_inference.py ACT inference time on this GPU
-│   └── overlay.py             keep xr_teleoperate in sync with teleop_overlay/
-├── scripts/                 shell entry points
-│   ├── launch_teleop.sh       preflight checks + start the teleop
-│   ├── kill_teleop.sh         emergency kill (not an e-stop)
-│   ├── convert_dataset.sh     staged episodes -> LeRobot dataset
-│   ├── offline_eval.sh        run a policy over a recorded episode (never moves the robot)
-│   └── run_tests.sh           the toolkit's tests
-├── teleop_overlay/          our changes to Unitree's xr_teleoperate (same relative paths)
-├── extras/locomotion/       opt-in Quest walking. NOT in use, see its README
-├── docs/                    OPERATING.md  SAFETY.md  DATA_PIPELINE.md
-└── tests/                   robot-mode rules, episode selection, checksums, settings
-```
+<p align="center">
+  <img src="docs/showcase/stats.webp" width="100%" alt="13 episodes, 13,708 frames, 20,000 training steps, 52 million parameters, 0.046 final loss">
+</p>
 
-### Simulation, digital twin and measurement
+## From headset to policy
 
-These parts come from the earlier version of the project and keep their own settings file and scripts. Their guide is
-[docs/EARLIER_PIPELINE.md](docs/EARLIER_PIPELINE.md).
+<p align="center">
+  <img src="docs/showcase/pipeline.webp" width="100%" alt="Pipeline: Quest 3, teleoperate, record, convert, train, rollout">
+</p>
 
-| Path | What it holds |
-|---|---|
-| `sim/` | MuJoCo scene, reach study, Quest teleop in sim, game-controller digital twin |
-| `fill_quality/` | RGB-D scoring of fill %, edge gaps and flushness |
-| `configs/task.yaml` | settings for these parts (the toolkit uses `config/settings.env`) |
-| `scripts/` | also holds their scripts; the toolkit's own are the five listed above |
-| `patches/` | patches to Unitree code (see the warning below) |
-| `robot/`, `results/`, `logs/` | camera server settings, scored runs, log folder |
+### 1 · A human demonstrates
 
-> **Warning: tracking guard.** `patches/xr_teleoperate_tracking_guard.patch` holds the arms still when the headset
-> reports impossible wrist positions. That check is **not** in `teleop_overlay/`, and `tools/overlay.py apply` replaces
-> the file the patch changes. Review this before running the toolkit's teleop on a robot.
+Quest 3 controllers guide the G1's arms while the operator works through the robot's task.
 
-For the same job, prefer the toolkit's scripts: `convert_dataset.sh` over `convert_and_push.sh`, and `offline_eval.sh`
-over `eval_offline.sh`.
+<img src="docs/showcase/collect.webp" width="100%" alt="Operator in a VR headset beside the robot head camera view">
 
-## Quick start
+### 2 · Every attempt becomes data
 
-Tools run with the teleop Python (`conda activate tv`) unless noted. Paths below are relative to this folder.
+<img src="docs/showcase/episodes.webp" width="100%" alt="Eight push demonstrations playing side by side">
+
+A second task, pulling the insulation back and fitting it, was recorded too.
+
+<img src="docs/showcase/pull.webp" width="100%" alt="Robot head camera view of the pull task">
+
+### 3 · The policy learns
+
+<img src="docs/showcase/training.webp" width="100%" alt="Training loss falling to 0.046 over 20,000 steps">
+
+### 4 · The robot tries it
+
+<img src="docs/showcase/rollout.webp" width="100%" alt="The G1 running the learned policy over the insulation">
+
+> **What this shows, and what it does not.** The team's demo video presents this as an autonomous rollout of the
+> learned policy: no teleoperation, real time. **No success rate or fill quality was measured**, and the presentation
+> slides describe the model as not yet verified.
+
+## The setup
+
+<table>
+  <tr>
+    <td width="25%"><img src="docs/showcase/photo_robot.jpg" alt="Unitree G1 humanoid"></td>
+    <td width="25%"><img src="docs/showcase/photo_lifting.jpg" alt="G1 handling an insulation batt"></td>
+    <td width="25%"><img src="docs/showcase/photo_vr.jpg" alt="Teleoperation with a Meta Quest 3"></td>
+    <td width="25%"><img src="docs/showcase/photo_setup.jpg" alt="Timber elements and insulation at the event"></td>
+  </tr>
+  <tr>
+    <td align="center">Unitree G1</td>
+    <td align="center">Handling the batt</td>
+    <td align="center">VR teleoperation</td>
+    <td align="center">The timber elements</td>
+  </tr>
+</table>
+
+## Designed in simulation first
+
+A MuJoCo model showed the palms reach only about **18 cm into the 51.8 cm bay**. That led to a two-motion plan:
+push the batt over the bay, walk round, then pull and press it in.
+
+<table>
+  <tr>
+    <td width="55%"><img src="docs/showcase/concept.webp" alt="Concept animation of the push, pull and press plan"></td>
+    <td width="45%"><img src="docs/reach_map.png" alt="Reach map of the G1 palms over the bay"></td>
+  </tr>
+  <tr>
+    <td align="center">Concept animation (not physics)</td>
+    <td align="center">Where each palm can reach</td>
+  </tr>
+</table>
+
+## Where it stands
+
+| | Part |
+| :---: | --- |
+| ✅ | Quest controller teleoperation and recording |
+| ✅ | Dataset conversion, checked against the raw data |
+| ✅ | ACT policy trained for 20,000 steps and published |
+| 🟡 | Rollout on the G1: shown in the demo video, success not measured |
+| ✅ | MuJoCo simulation and reach study |
+| 🟡 | Fill-quality scorer: tested on synthetic images only |
+| ⬜ | Measured on-robot validation, and more demonstrations |
+
+<details>
+<summary><b>📽️ Presentation slides (click to open)</b></summary>
+<br>
+<img src="docs/showcase/slides/slide_01.jpg" width="49%" alt="Slide 1"> <img src="docs/showcase/slides/slide_02.jpg" width="49%" alt="Slide 2">
+<img src="docs/showcase/slides/slide_03.jpg" width="49%" alt="Slide 3"> <img src="docs/showcase/slides/slide_04.jpg" width="49%" alt="Slide 4">
+<img src="docs/showcase/slides/slide_05.jpg" width="49%" alt="Slide 5"> <img src="docs/showcase/slides/slide_06.jpg" width="49%" alt="Slide 6">
+<img src="docs/showcase/slides/slide_07.jpg" width="49%" alt="Slide 7"> <img src="docs/showcase/slides/slide_08.jpg" width="49%" alt="Slide 8">
+<img src="docs/showcase/slides/slide_09.jpg" width="49%" alt="Slide 9"> <img src="docs/showcase/slides/slide_10.jpg" width="49%" alt="Slide 10">
+</details>
+
+<!-- data-here -->
+
+<!-- code-start -->
+## Run the code
+
+> [!WARNING]
+> This moves a real humanoid. Read [docs/SAFETY.md](docs/SAFETY.md) first. The headset tracking guard in
+> `patches/xr_teleoperate_tracking_guard.patch` is **not** in `teleop_overlay/`, and `tools/overlay.py apply` replaces
+> the file it changes.
 
 ```bash
-# 1. Record (robot in Regular mode, camera server + hand service running on the robot PC)
-scripts/launch_teleop.sh --record      # preflight, then start; nothing moves yet
-tools/teleop_ctl.py start              # Quest on, in VR, area clear: arms follow the controllers
-tools/teleop_ctl.py record             # start an episode; run again to save it
-tools/teleop_ctl.py stop               # saves a running episode, shuts down cleanly
-
-# 2. Make a dataset (originals are only read)
-tools/select_episodes.py --scenarios S0,S1 --out <staging>/push/slide_seat_push
-scripts/convert_dataset.sh <staging>/push local/g1_insulation_push
-
-# 3. After training: check the policy offline, then time it
-scripts/offline_eval.sh <run>/checkpoints/last/pretrained_model local/g1_insulation_push
+scripts/run_tests.sh                    # toolkit tests, no robot or GPU needed
+scripts/launch_teleop.sh --record       # preflight, then start; nothing moves yet
 ```
 
-Full procedures: [docs/OPERATING.md](docs/OPERATING.md). Read [docs/SAFETY.md](docs/SAFETY.md) before touching the robot.
+| Guide | Covers |
+| --- | --- |
+| [docs/TOOLKIT.md](docs/TOOLKIT.md) | The final toolkit: layout, quick start, environments |
+| [docs/OPERATING.md](docs/OPERATING.md) | Operating the robot |
+| [docs/DATA_PIPELINE.md](docs/DATA_PIPELINE.md) | Recordings to LeRobot datasets |
+| [docs/EARLIER_PIPELINE.md](docs/EARLIER_PIPELINE.md) | Simulation, digital twin and measurement |
+<!-- code-end -->
 
-## Environments
+## Team
 
-| Used for | Python | Where |
-|---|---|---|
-| teleop, `tools/teleop_ctl.py`, `check_mode.py` | conda env `tv` | `G1_TELEOP_PYTHON` |
-| conversion, training, inference | `lerobot_convert/env_unitree_lerobot` | `G1_LEROBOT_PYTHON` |
-| `select_episodes.py`, `checksums.py`, `overlay.py`, tests | any Python 3.10+ | |
+**Varun Teja Kondra · Tanay Ranjan · Shiva Rudra Lolla · Ameed Nazhurudeen Sheikh Ali**
 
-## Status
+Code authorship is preserved in the commit history. The datasets are published by
+[tanayranjan](https://huggingface.co/tanayranjan) and the model by
+[shivarudra28](https://huggingface.co/shivarudra28). Original repository:
+[LShivaRudra/g1-insulate-wall](https://github.com/LShivaRudra/g1-insulate-wall).
 
-| Part | State |
-|---|---|
-| Teleop with Quest controllers, recording | working (13 episodes recorded) |
-| Dataset conversion to LeRobot format | working, verified against raw data |
-| ACT training | [trained model published](https://huggingface.co/shivarudra28/act_g1_insulation_push) (20,000 steps); not yet validated on the robot |
-| Offline inference | working |
-| **Real-robot inference** | **not built.** Unitree's `eval_g1.py` is out of sync with its own helpers and fails as shipped; a runner on our teleop stack is still to be written |
-| Quest walking | built, **unused**: the robot's forward-motion incident is unexplained |
-
-## Tests
-
-```bash
-scripts/run_tests.sh        # 13 tests, no robot or GPU needed
-```
-The teleop changes have their own tests in `teleop_overlay/teleop/tests/`; they run inside `xr_teleoperate` after `tools/overlay.py apply`.
+Built on Unitree Robotics' `xr_teleoperate`, `unitree_lerobot` and SDK, Hugging Face LeRobot and Google DeepMind MuJoCo.
+Thanks to CTRL, Bien-Zenker and Hanse Haus.
