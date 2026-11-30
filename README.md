@@ -142,7 +142,7 @@ scripts/launch_teleop.sh --record       # preflight, then start; nothing moves y
 
 ## Team
 
-**Varun Teja Kondra · Tanay Ranjan · Shiva Rudra Lolla · Ameed Nazhurudeen Sheikh Ali**
+**Varun Teja Kondra · Tanay Ranjan · Shiva Rudra Lolla · Ameed Nazhurudeen Sheik Ali**
 
 Code authorship is preserved in the commit history. The datasets are published by
 [tanayranjan](https://huggingface.co/tanayranjan) and the model by
